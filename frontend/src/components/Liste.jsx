@@ -1,3 +1,5 @@
+import { logActivity } from '../services/activity'
+import { configureClientSheet, styleReportRow } from '../services/reportStyles.js';
 import { Row, Col, Button, Spinner } from 'react-bootstrap'
 import { useState } from 'react'
 import Swal from 'sweetalert2'
@@ -129,158 +131,15 @@ function Liste({
     // Créer la feuille Excel
     const worksheet = workbook.addWorksheet("Rapports");
 
-    // Configuration de l'impression sur une seule page
-    worksheet.properties.pageSetUpPr = {
-      fitToPage: true,
-      autoPageBreaks: false,
-    };
-
-    worksheet.pageSetup = {
-      orientation: "landscape",
-      paperSize: 9, // A4
-      fitToPage: true,
-      fitToWidth: 1,
-      fitToHeight: 1,
-      horizontalDpi: 300,
-      verticalDpi: 300,
-      margins: {
-        left: 0.25,
-        right: 0.25,
-        top: 0.5,
-        bottom: 0.5,
-        header: 0.2,
-        footer: 0.2,
-      },
-    };
-
-    // Définir les colonnes
-    worksheet.columns = [
-      {
-        header: "Acct",
-        key: "Acct",
-        width: 12,
-      },
-      {
-        header: "CallNO",
-        key: "CallNO",
-        width: 20,
-      },
-      {
-        header: "Detector",
-        key: "Detector",
-        width: 15,
-      },
-      {
-        header: "AlarmInfo",
-        key: "AlarmInfo",
-        width: 40,
-      },
-      {
-        header: "AlarmTime",
-        key: "AlarmTime",
-        width: 25,
-      },
-      {
-        header: "HandleRemark",
-        key: "HandleRemark",
-        width: 30,
-      },
-    ];
-
-    // Ajouter les données
-    donneesExcel.forEach((ligne) => {
-      worksheet.addRow(ligne);
-    });
-
-    // Définir la zone d'impression
-    worksheet.printArea = `A1:F${worksheet.rowCount}`;
-
-    // Style général des cellules
-    worksheet.eachRow((row) => {
-      row.eachCell((cell) => {
-        cell.alignment = {
-          horizontal: "center",
-          vertical: "middle",
-          wrapText: true,
-        };
-
-        cell.border = {
-          top: {
-            style: "thin",
-            color: { argb: "FF000000" },
-          },
-          bottom: {
-            style: "thin",
-            color: { argb: "FF000000" },
-          },
-          left: {
-            style: "thin",
-            color: { argb: "FF000000" },
-          },
-          right: {
-            style: "thin",
-            color: { argb: "FF000000" },
-          },
-        };
-      });
-    });
-
-    // Style de l'en-tête
-    const ligneEntete = worksheet.getRow(1);
-
-    ligneEntete.height = 30;
-
-    ligneEntete.eachCell((cell) => {
-      cell.font = {
-        bold: true,
-        color: { argb: "FFFFFFFF" },
-        size: 12,
-      };
-
-      cell.fill = {
-        type: "pattern",
-        pattern: "solid",
-        fgColor: { argb: "FF1F4E78" },
-      };
-
-      cell.alignment = {
-        horizontal: "center",
-        vertical: "middle",
-        wrapText: true,
-      };
-
-      cell.border = {
-        top: {
-          style: "thin",
-          color: { argb: "FF000000" },
-        },
-        bottom: {
-          style: "thin",
-          color: { argb: "FF000000" },
-        },
-        left: {
-          style: "thin",
-          color: { argb: "FF000000" },
-        },
-        right: {
-          style: "thin",
-          color: { argb: "FF000000" },
-        },
-      };
-    });
-
-    // Hauteur des lignes de données
-    for (let i = 2; i <= worksheet.rowCount; i++) {
-      worksheet.getRow(i).height = 25;
-    }
-
-    // Figer la première ligne
-    worksheet.views = [
-      {
-        state: "frozen",
-        ySplit: 1,
-      },
-    ];
+    const widths = [10, 20, 13, 43, 24, 32];
+    const keys = ['Acct', 'CallNO', 'Detector', 'AlarmInfo', 'AlarmTime', 'HandleRemark'];
+    worksheet.columns = keys.map((key, index) => ({ key, width: widths[index] }));
+    const titleRow = worksheet.addRow([`RAPPORT CTM — ${titre_export || 'SK239'}`]);
+    worksheet.mergeCells('A1:F1');
+    styleReportRow(titleRow, widths, { title: true });
+    styleReportRow(worksheet.addRow(keys), widths, { header: true });
+    donneesExcel.forEach(ligne => styleReportRow(worksheet.addRow(ligne), widths));
+    configureClientSheet(worksheet, widths);
 
     // Préparer le fichier Excel
     const buffer = await workbook.xlsx.writeBuffer();
@@ -305,6 +164,7 @@ function Liste({
       }),
       `${nomFichier}.xlsx`
     );
+    void logActivity('export_sk239', `Excel préparé : ${nomFichier}.xlsx — ${allStock.length} alarme(s).`)
     return donneesExcel;
   };
 
@@ -327,6 +187,8 @@ function Liste({
           draggable: true
         });
         setAllstock(newStock)
+        const removed = allStock[id]
+        void logActivity('alarme_retiree', `Brouillon — ${removed?.nom || ''} — détecteur ${removed?.detct || ''} — date de l’alarme : ${removed?.date || ''}`)
 
       }
     })

@@ -17,4 +17,16 @@ const Api = axios.create({
 })
 
 
+Api.interceptors.request.use(config => {
+    try {
+        const user = JSON.parse(localStorage.getItem('user') || 'null');
+        if (user?.token) {
+            config.headers.Authorization = `Bearer ${user.token}`;
+            // Apache peut supprimer Authorization avant l'exécution de PHP.
+            config.headers['X-CTM-Token'] = user.token;
+        }
+    } catch { /* Session absente ou invalide. */ }
+    return config;
+});
+
 export default Api

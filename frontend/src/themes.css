@@ -1,0 +1,162 @@
+/* Source commune des couleurs ; les composants Bootstrap et leurs portails
+   suivent également data-bs-theme, défini sur <html>. */
+body {
+  --bg: #0b1728;
+  --surface: #14243a;
+  --surface-soft: #1d304a;
+  --field-bg: #0f1e32;
+  --border: #3b506b;
+  --text: #edf3fb;
+  --muted: #b2c0d2;
+  --primary: #7cc4ff;
+  --thead-bg: #203650;
+  --thead-color: #edf3fb;
+  --row-hover: #283f5b;
+  --row-stripe: #192c44;
+  --focus-ring: rgba(124, 196, 255, .35);
+  color: var(--text);
+  background: var(--bg);
+  --bs-body-color: var(--text);
+  --bs-body-bg: var(--bg);
+  --bs-secondary-color: var(--muted);
+  --bs-tertiary-bg: var(--surface-soft);
+  --bs-border-color: var(--border);
+}
+body.theme-light {
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --surface-soft: #eef3f8;
+  --field-bg: #ffffff;
+  --border: #cbd5e1;
+  --text: #172b4d;
+  --muted: #52647b;
+  --primary: #0868b6;
+  --thead-bg: #eef3f8;
+  --thead-color: #172b4d;
+  --row-hover: #e5eff9;
+  --row-stripe: #f6f8fc;
+  --focus-ring: rgba(8, 104, 182, .25);
+  color: var(--text);
+  background: var(--bg);
+}
+body .ctm-header, body .card, body .section-card {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border);
+  --bs-card-color: var(--text);
+  --bs-card-bg: var(--surface);
+  --bs-card-cap-color: var(--text);
+  --bs-card-cap-bg: var(--surface-soft);
+}
+body .administration-page .card-header { background: var(--surface-soft); }
+body .administration-page h3.text-light,
+body .administration-page .card-header .text-light,
+body .section-title, body .report-title, body .form-label { color: var(--text) !important; }
+body .ctm-layout .text-secondary, body .modal .text-secondary,
+body .section-subtitle, body .selection-note, body .form-check-label,
+body .history-result, body .history-empty, body .modal-subtitle,
+body .report-modal .modal-subtitle { color: var(--muted) !important; }
+body .empty-state { color: var(--muted) !important; }
+
+body .form-control, body .form-select,
+body .history-filters input, body .history-filters select {
+  background-color: var(--field-bg) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+  color-scheme: inherit;
+}
+body .form-control::placeholder { color: var(--muted); opacity: 1; }
+body .form-control:disabled, body .form-select:disabled {
+  background-color: var(--surface-soft) !important;
+  color: var(--muted) !important;
+  opacity: 1;
+}
+body .form-control:focus, body .form-select:focus,
+body .history-filters input:focus, body .history-filters select:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 .2rem var(--focus-ring) !important;
+}
+body .form-control::file-selector-button {
+  background: var(--surface-soft);
+  color: var(--text);
+  border-color: var(--border);
+}
+body .form-control:hover:not(:disabled):not([readonly])::file-selector-button { background: var(--thead-bg); }
+body .form-check-input { background-color: var(--field-bg); border-color: var(--border); }
+body .form-check-input:checked { background-color: #0877d1; border-color: #0877d1; }
+body .form-select option { background: var(--field-bg); color: var(--text); }
+
+body .table {
+  --bs-table-color: var(--text);
+  --bs-table-bg: var(--surface);
+  --bs-table-border-color: var(--border);
+  --bs-table-striped-color: var(--text);
+  --bs-table-striped-bg: var(--row-stripe);
+  --bs-table-hover-color: var(--text);
+  --bs-table-hover-bg: var(--row-hover);
+  color: var(--text);
+}
+body .table thead th { background: var(--thead-bg); color: var(--thead-color); border-color: var(--border); }
+body .report-table tbody td, body .report-table tbody th { color: var(--text); }
+body .report-table td, body .report-table th,
+body .site-report-card { border-color: var(--border); }
+body .history-filters, body .site-report-title { background: var(--surface-soft); color: var(--text); }
+body .history-filters label, body .site-report-title span { color: var(--muted); }
+
+body .modal-content {
+  --bs-modal-bg: var(--surface);
+  --bs-modal-color: var(--text);
+  --bs-modal-border-color: var(--border);
+  --bs-modal-header-border-color: var(--border);
+  --bs-modal-footer-border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+body .modal-header, body .report-modal .modal-header { background: var(--surface-soft); color: var(--text); }
+body .modal .btn-close { filter: var(--bs-btn-close-filter, none); }
+body .swal2-popup { background: var(--surface); color: var(--text); }
+body .swal2-popup .swal2-title, body .swal2-popup .swal2-html-container { color: var(--text); }
+body .swal2-input, body .swal2-textarea { background: var(--field-bg); color: var(--text); border-color: var(--border); }
+
+body .header-icon:hover { background: var(--surface-soft); }
+body .header-icon:focus-visible, body .sk-tabs button:focus-visible,
+body .ctm-sidebar button:focus-visible, body .ctm-mobile-nav button:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+body .ctm-sidebar button:hover, body .ctm-mobile-nav button:hover { background: #164b7a; }
+/* La navigation marine reste identique dans les deux thèmes. */
+body .ctm-mobile-nav { color-scheme: dark; --bs-body-color: #edf3fb; }
+body .ctm-mobile-nav .btn-close { filter: brightness(0) invert(1); }
+body .stat > i, body .coming-soon > i { color: var(--primary); }
+body .ctm-layout .text-info { color: var(--primary) !important; }
+body .btnsuccess, body .history-export, body .syn-exports .btn-success {
+  background: #047857 !important;
+  color: #ffffff !important;
+}
+html[data-bs-theme='dark'] body .btn-outline-danger { --bs-btn-color: #ff8d9e; }
+body .btn-outline-secondary { --bs-btn-color: var(--muted); --bs-btn-border-color: var(--border); border: 1px solid var(--border); }
+body .btn-outline-danger { border: 1px solid currentColor; }
+
+/* Le choix mémorisé s'applique aussi à la connexion après déconnexion. */
+body .page { background: var(--bg); color: var(--text); }
+body .page .circle { display: none; }
+body .page .login-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+}
+body .page .login-card h2, body .page .input-box input { color: var(--text); }
+body .page .welcome, body .page .remember,
+body .page .input-box, body .page .eye-button { color: var(--muted); }
+body .page .input-box input::placeholder { color: var(--muted); opacity: 1; }
+body .page .input-box, body .page .user-icon {
+  background: var(--field-bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  box-shadow: none;
+}
+body .page .input-box:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+body .page .forgot { color: var(--primary); }
+body .page .login-button { background: #0877d1; color: #ffffff; box-shadow: none; }
+body .page button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }

@@ -30,9 +30,7 @@ function Administration({ onSitesChanged }) {
     // RECUPERER LES SITES
     // ============================================================
 
-    const getSites = () => {
-        setLoadingSites(true);
-        return Api.get("data.php", { params: { action: "getSites" } })
+    const fetchSites = () => Api.get("data.php", { params: { action: "getSites" } })
             .then((response) => {
                 if (response.data.success) setSites(response.data.sites);
                 else throw new Error(response.data.message || "Impossible de récupérer les sites.");
@@ -41,6 +39,9 @@ function Administration({ onSitesChanged }) {
                 console.error("Erreur récupération sites :", error);
             })
             .finally(() => setLoadingSites(false));
+    const getSites = () => {
+        setLoadingSites(true);
+        return fetchSites();
     }
 
 
@@ -50,7 +51,7 @@ function Administration({ onSitesChanged }) {
 
     useEffect(() => {
 
-        const request = getSites();
+        const request = fetchSites();
         return () => request?.catch(() => {});
 
     }, []);

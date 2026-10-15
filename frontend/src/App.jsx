@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import Formulaire from './components/Form'
-import { Container } from 'react-bootstrap'
+import { Alert, Container } from 'react-bootstrap'
 import Titre from './components/Titre'
 import Liste from './components/Liste'
 import Menu from './components/Menu'
 import Administration from './components/Administration'
 import './App.css'
+import './dashboard.css'
+import { isAdministrator } from './services/permissions'
+import Settings from './components/Settings'
+import MainLayout from './components/Layout/MainLayout'
+import Synchronic from './components/Synchronic/Synchronic'
 import Login from '../Login'
 import Api from './components/Api'
+import { logActivity } from './services/activity'
 import Spinner from 'react-bootstrap/Spinner';
 import Swal from 'sweetalert2'
 
@@ -21,7 +27,11 @@ function App() {
   const [isFinish, setIsfinish] = useState(false)
   const [isEdit, setIsEdit] = useState(false)
   const [idModif, setIdModfi] = useState(null)
-  const [theme, setTheme] = useState('dark')
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem('ctm-theme') === 'dark' ? 'dark' : 'light' }
+    catch { return 'light' }
+  })
+  const [activityMessage, setActivityMessage] = useState('')
   const [message, setMessage] = useState("")
   const [email, setEmail] = useState("")
   const [motdepasse, setMotdepasse] = useState("")
@@ -30,6 +40,7 @@ function App() {
   const [savingReport, setSavingReport] = useState(false)
   const [deletingReports, setDeletingReports] = useState(false)
   const [sites, setSites] = useState([])
+  const [module, setModule] = useState('sk239')
   const [page, setPage] = useState('report')
   const [users, setUsers] = useState(() => {
     try {
@@ -43,7 +54,17 @@ function App() {
 
   useEffect(() => {
     document.body.classList.toggle('theme-light', theme === 'light')
+    // Sur la racine pour inclure les modales et Offcanvas rendus hors du layout.
+    document.documentElement.dataset.bsTheme = theme
+    document.documentElement.style.colorScheme = theme
+    try { localStorage.setItem('ctm-theme', theme) } catch { /* Stockage indisponible. */ }
   }, [theme])
+
+  useEffect(() => {
+    const onStatus = event => setActivityMessage(event.detail)
+    window.addEventListener('ctm-activity-status', onStatus)
+    return () => window.removeEventListener('ctm-activity-status', onStatus)
+  }, [])
 
   const fetchReports = () => Api.get('data.php', { params: { action: 'getReports' } })
     .then((response) => {
@@ -82,6 +103,7 @@ function App() {
   }
 
   const handleNewReport = () => {
+    void logActivity('rapport_demarre', `Nouveau brouillon de rapport CTM. ${allStock.length} alarme(s) dans le brouillon précédent.`)
     setPage('report')
     setStockdetecteur('')
     setStocksite('')
@@ -238,6 +260,9 @@ function App() {
 
         // Récupérer l'utilisateur envoyé par PHP
         const user = response.data.user;
+        if (!user || !/^[a-f0-9]{64}$/.test(user.token || '')) {
+          throw new Error('Le serveur n’a pas renvoyé de session valide. Vérifiez que le backend local est à jour.');
+        }
 
         // Enregistrer l'utilisateur dans localStorage
         localStorage.setItem("user", JSON.stringify(user));
@@ -255,7 +280,7 @@ function App() {
     } catch (error) {
       setMessage(
         error.response?.data?.message ||
-        "Erreur de connexion au serveur"
+        error.message || "Erreur de connexion au serveur"
       );
 
     } finally {
@@ -274,9 +299,18 @@ function App() {
       cancelButtonColor: "#d33",
       cancelButtonText: "Non",
       confirmButtonText: "Oui"
-    }).then((result) => {
+    }).then(async (result) => {
       if (result.isConfirmed) {
 
+        if (users.token) {
+          try { await Api.post('data.php', { action: 'deconnexion' }) }
+          catch (error) {
+            if (error.response?.status !== 401) {
+              Swal.fire({ icon: 'error', title: 'Déconnexion non enregistrée', text: 'Vérifiez la connexion au serveur puis réessayez.' })
+              return
+            }
+          }
+        }
         localStorage.removeItem("user");
         setUsers(null);
         setMessage("")
@@ -319,7 +353,10 @@ function App() {
 
 
   return (
-    <main className='dashboard-layout'>
+    <MainLayout module={module} setModule={setModule} theme={theme} setTheme={setTheme} users={users} handleLogout={handleLogout}>
+      {(activityMessage || !users.token) && <Alert variant='warning' dismissible={!!activityMessage} onClose={() => setActivityMessage('')}>{activityMessage || 'Reconnectez-vous une fois pour activer l’identification de vos actions dans l’historique partagé.'}</Alert>}
+      {module === 'settings' && <Settings currentUser={users} onSessionUpdated={user => { localStorage.setItem('user', JSON.stringify(user)); setUsers(user) }} />}
+      <div hidden={module !== 'sk239'}>
       <Menu theme={theme}
         setTheme={setTheme}
         onNewReport={handleNewReport}
@@ -329,18 +366,19 @@ function App() {
         users={users}
         handleLogout={handleLogout}
         page={page}
-        onShowAdministration={() => setPage('administration')}
+        canManageSites={isAdministrator(users)}
+        onShowAdministration={() => { if (isAdministrator(users)) setPage('administration') }}
         isDeletingReports={deletingReports}
         isSavingReport={savingReport}
       />
       <section className='app-shell p-2 p-md-4'>
         <Container fluid className='app-panel rounded-4 p-2 p-md-3'>
 
-          {page === 'administration' ? (
+          {page === 'administration' && isAdministrator(users) ? (
             <Administration onSitesChanged={fetchSites} />
           ) : <>
 
-          <Titre
+          <div className='sk-report-grid'><div><Titre
             rapportLe={rapportLe}
             setRapportLe={setRapportLe}
           />
@@ -363,7 +401,7 @@ function App() {
             idModif={idModif}
           />
 
-          <Liste
+          </div><Liste
             allStock={allStock}
             titre_export={titre_export}
             responsables={responsables}
@@ -381,11 +419,14 @@ function App() {
             onReportExport={handleReportExport}
             isSavingReport={savingReport}
           />
-          </>}
+          </div></>}
 
         </Container>
       </section>
-    </main>
+      </div>
+      <div hidden={module !== 'synchronic'}><Synchronic /></div>
+      {module === 'hikvision' && <section className='section-card coming-soon'><i className='bi bi-camera-video' /><h2 className='h4'>Module Hikvision — Disponible prochainement</h2></section>}
+    </MainLayout>
   )
 }
 

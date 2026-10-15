@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Configuration privée de la base de données
+backend/config.local.php
+.env
+.env.*
+!.env.example

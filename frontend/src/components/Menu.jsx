@@ -1,10 +1,12 @@
+import { logActivity } from '../services/activity'
+import { configureClientSheet, styleReportRow, styleValidation } from '../services/reportStyles.js'
 import { Button, Modal, Spinner } from 'react-bootstrap'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 
-function Menu({ theme, setTheme, onNewReport, reports, onDeleteReportEvents, onRefreshReports, users, handleLogout, page, onShowAdministration, isDeletingReports = false, isSavingReport = false }) {
-  const isLight = theme === 'light'
+function Menu({ onNewReport, reports, onDeleteReportEvents, onRefreshReports, page, onShowAdministration, canManageSites = false, isDeletingReports = false, isSavingReport = false }) {
+
   const [showReports, setShowReports] = useState(false)
   const [selectedDate, setSelectedDate] = useState('')
   const [selectedSite, setSelectedSite] = useState('')
@@ -38,12 +40,13 @@ function Menu({ theme, setTheme, onNewReport, reports, onDeleteReportEvents, onR
     rowIndex: event.id
   })), [reports, selectedDate, selectedSite])
 
-  useEffect(() => {
-    if (showReports) {
-      setRefreshing(true)
-      onRefreshReports?.()?.catch(() => {}).finally(() => setRefreshing(false))
-    }
-  }, [showReports])
+  const [groupBySite, setGroupBySite] = useState(true)
+  const openReports = async (grouped) => {
+    setGroupBySite(grouped)
+    setShowReports(true)
+    setRefreshing(true)
+    try { await onRefreshReports?.() } finally { setRefreshing(false) }
+  }
   const eventsBySite = useMemo(() => reportEvents.reduce((groups, event) => {
     groups[event.site] = [...(groups[event.site] || []), event]
     return groups
@@ -54,12 +57,6 @@ function Menu({ theme, setTheme, onNewReport, reports, onDeleteReportEvents, onR
     try {
     const workbook = new ExcelJS.Workbook()
     const worksheet = workbook.addWorksheet('Rapports')
-    worksheet.properties.pageSetUpPr = { fitToPage: true, autoPageBreaks: false }
-    worksheet.pageSetup = {
-      orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0,
-      horizontalDpi: 300, verticalDpi: 300,
-      margins: { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }
-    }
     worksheet.columns = [
       { header: 'Acct', key: 'acct', width: 12 },
       { header: 'CallNO', key: 'callNo', width: 20 },
@@ -70,56 +67,29 @@ function Menu({ theme, setTheme, onNewReport, reports, onDeleteReportEvents, onR
     ]
     worksheet.spliceRows(1, 1)
 
-    const cellBorder = {
-      top: { style: 'thin', color: { argb: 'FF000000' } }, bottom: { style: 'thin', color: { argb: 'FF000000' } },
-      left: { style: 'thin', color: { argb: 'FF000000' } }, right: { style: 'thin', color: { argb: 'FF000000' } }
-    }
-    const styleEventRow = (row) => {
-      row.height = 25
-      row.eachCell(cell => {
-        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
-        cell.border = cellBorder
-      })
-    }
-    const addHeader = () => {
-      const row = worksheet.addRow(['Acct', 'CallNO', 'Detector', 'AlarmInfo', 'AlarmTime', 'HandleRemark'])
-      row.height = 30
-      row.eachCell(cell => {
-        cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 12 }
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } }
-        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
-        cell.border = cellBorder
-      })
-    }
+    const widths = [10, 20, 13, 43, 24, 32]
+    const styleEventRow = row => styleReportRow(row, widths)
+    const addHeader = () => styleReportRow(worksheet.addRow(['Acct', 'CallNO', 'Detector', 'AlarmInfo', 'AlarmTime', 'HandleRemark']), widths, { header: true })
 
-    Object.entries(eventsBySite).forEach(([site, events]) => {
-      const siteRow = worksheet.addRow([site])
+    Object.entries(eventsBySite).forEach(([site, events], index) => {
+      if (index) worksheet.lastRow.addPageBreak()
+      const siteRow = worksheet.addRow([`RAPPORT CTM — ${site} — ${selectedDate}`])
       worksheet.mergeCells(`A${siteRow.number}:F${siteRow.number}`)
-      siteRow.height = 24
-      siteRow.getCell(1).font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 12 }
-      siteRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B3156' } }
-      siteRow.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' }
-      siteRow.getCell(1).border = cellBorder
+      styleReportRow(siteRow, widths, { title: true })
       addHeader()
-      events.forEach(event => styleEventRow(worksheet.addRow({ ...event, handleRemark: '' })))
+      events.forEach(event => styleEventRow(worksheet.addRow(event)))
     })
 
     // Zone réservée aux signatures, imprimée sous le tableau.
     worksheet.addRow([]).height = 22
     worksheet.addRow([]).height = 22
     const signatureRow = worksheet.addRow(['CTM', '', 'Admin Tech', '', 'Adj Resp Tech', 'Direction'])
-    signatureRow.height = 30
-    signatureRow.eachCell(cell => {
-      cell.font = { bold: true, color: { argb: 'FF1F4E78' }, size: 11 }
-      cell.alignment = { horizontal: 'center', vertical: 'middle' }
-      cell.border = { top: { style: 'thin', color: { argb: 'FF1F4E78' } } }
-    })
-
-    worksheet.views = [{ state: 'frozen', ySplit: 2 }]
-    worksheet.printArea = `A1:F${worksheet.rowCount}`
+    styleValidation(signatureRow, 6)
+    configureClientSheet(worksheet, widths, { titleRows: Object.keys(eventsBySite).length === 1 ? '1:2' : null })
     const buffer = await workbook.xlsx.writeBuffer()
     const safeSite = selectedSite.replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim()
     saveAs(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Rapports_${selectedDate}${safeSite ? `_${safeSite}` : ''}.xlsx`)
+    void logActivity('export_sites', `Excel préparé — date du rapport : ${selectedDate} — ${selectedSite || 'Tous les sites'} — ${reportEvents.length} événement(s).`)
     } finally {
       setExporting(false)
     }
@@ -143,28 +113,15 @@ function Menu({ theme, setTheme, onNewReport, reports, onDeleteReportEvents, onR
   }
   return (
     <>
-      <aside className='dashboard-sidebar'>
-        <div className='sidebar-brand'><span className='brand-icon'><i className='bi bi-shield-check'></i></span><span>CTM <small>{users.email && users.email}</small></span></div>
-        <p className='sidebar-label'>RAPPORTS</p>
-        <nav className='sidebar-nav' aria-label='Navigation principale'>
-          <button className={`sidebar-link ${page === 'report' ? 'active' : ''}`} onClick={onNewReport}><i className='bi bi-file-earmark-plus'></i><span>Nouveau rapport</span></button>
-          <button className='sidebar-link' onClick={() => setShowReports(true)}><i className='bi bi-card-list'></i><span>Liste des rapports</span><b>{reports.length >= 999 ? '999+' : reports.length}</b></button>
-          <button title='Gérer les sites (ajouter, modifier, supprimer)' className={`sidebar-link ${page === 'administration' ? 'active' : ''}`} onClick={onShowAdministration}><i className='bi bi-gear'></i><span>Administration</span></button>
+      <nav className={`sk-tabs ${canManageSites ? '' : 'sk-tabs-operator'}`} aria-label='Navigation SK239'>
+        <button className={page === 'report' ? 'active' : ''} onClick={onNewReport}><i className='bi bi-file-earmark-plus' /> Nouveau rapport</button>
+        <button className={page === 'list' ? 'active' : ''} onClick={() => openReports(false)}><i className='bi bi-list-ul' /> Liste des rapports</button>
+        <button onClick={() => openReports(true)}><i className='bi bi-bar-chart' /> Rapports par site <small>({reports.length})</small></button>
+        {canManageSites && <button className={page === 'administration' ? 'active' : ''} onClick={onShowAdministration}><i className='bi bi-gear' /> Administration des sites</button>}
+      </nav>
 
-        </nav>
-        <div className='sidebar-bottom'>
-          <p className='sidebar-label'>PARAMETRES</p>
-          <button type='button' className='sidebar-link sidebar-action' onClick={() => setTheme(isLight ? 'dark' : 'light')} title={isLight ? 'Passer en mode sombre' : 'Passer en mode clair'}>
-            <i className={`bi bi-${isLight ? 'moon-stars' : 'sun'}`}></i><span>Mode {isLight ? 'sombre' : 'clair'}</span>
-          </button>
-          <button type='button' className='sidebar-link sidebar-action sidebar-logout' onClick={handleLogout} title='Se déconnecter'>
-            <i className='bi bi-power'></i><span>Deconnexion</span>
-          </button>
-        </div>
-      </aside>
-
-      <Modal show={showReports} onHide={() => setShowReports(false)} className='report-modal' size='xl' centered scrollable>
-        <Modal.Header closeButton><div><Modal.Title>Rapports par site</Modal.Title><p className='mb-0 modal-subtitle'>Tous les événements exportés, regroupés par banque.</p></div></Modal.Header>
+      <Modal show={showReports} onHide={() => setShowReports(false)} className='report-modal' size='xl' fullscreen='md-down' centered scrollable>
+        <Modal.Header closeButton><div><Modal.Title>{groupBySite ? 'Rapports par site' : 'Liste des rapports'}</Modal.Title><p className='mb-0 modal-subtitle'>Tous les événements exportés, regroupés par banque.</p></div></Modal.Header>
         <Modal.Body>
           <div className='history-filters mb-4'>
             <div>
@@ -187,7 +144,7 @@ function Menu({ theme, setTheme, onNewReport, reports, onDeleteReportEvents, onR
             <div className='history-empty'>
               <i className='bi bi-folder2-open'></i>
               <p>{reports.length >= 999 ? '999+' : reports.length} rapports exportés pour le moment.</p></div> : (
-              <div className='site-report-list'>{Object.entries(eventsBySite).map(([site, events]) => <section className='site-report-card' key={site}>
+              <div className='site-report-list'>{Object.entries(groupBySite ? eventsBySite : { 'Tous les rapports': reportEvents }).map(([site, events]) => <section className='site-report-card' key={site}>
                 <div className='site-report-title'>
                   <div>
                     <i className='bi bi-bank me-2'></i>
@@ -196,7 +153,7 @@ function Menu({ theme, setTheme, onNewReport, reports, onDeleteReportEvents, onR
                   </div>
                   <span className=' d-flex align-items-center gap-2'>
                     {events.length >= 999 ? '999+' : events.length} événement{events.length !== 1 ? 's' : ''}
-                    <Button size='sm' variant='outline-danger' disabled={deletingSite === site || isDeletingReports} onClick={() => handleDeleteSite(events)} title={`Supprimer tous les événements du site "${site}"`}><span className='visually-hidden'>Supprimer</span>
+                    <Button size='sm' variant='outline-danger' disabled={deletingSite === site || isDeletingReports} onClick={() => handleDeleteSite(events)} title={`Supprimer les événements affichés du groupe "${site}"`}><span className='visually-hidden'>Supprimer</span>
                       {(deletingSite === site || (isDeletingReports && deletingSite === site)) ? <Spinner as="span" animation="border" size="sm" role="status" /> : <i className='bi bi-trash'></i>}</Button>
                   </span>
 
@@ -204,7 +161,7 @@ function Menu({ theme, setTheme, onNewReport, reports, onDeleteReportEvents, onR
                 <div className='history-table-wrap'>
                   <table className='table table-hover align-middle history-table'><thead>
                     <tr>
-                      <th>Acct</th>
+                      {!groupBySite && <th>Site</th>}<th>Acct</th>
                       <th>Call No</th>
                       <th>Détecteur</th>
                       <th>Information d’alarme</th>
@@ -216,7 +173,7 @@ function Menu({ theme, setTheme, onNewReport, reports, onDeleteReportEvents, onR
                     <tbody>
                       {events.map(event =>
                         <tr key={event.id}>
-                          <td>{event.acct}</td>
+                          {!groupBySite && <td>{event.site}</td>}<td>{event.acct}</td>
                           <td>{event.callNo}</td>
                           <td className='text-uppercase'>{event.detector}</td>
                           <td>{event.alarmInfo}</td>

@@ -22,7 +22,7 @@ function Login(
 
 
   const handleForgotPassword = () => {
-    alert("indisponible pour le moment");
+    alert("Pour réinitialiser votre mot de passe, contactez manoyfinaritra@gmail.com. L’administrateur peut définir un nouveau mot de passe depuis Utilisateurs → Réinitialiser.");
   };
 
 
@@ -73,7 +73,7 @@ function Login(
             Veillez entrer votre identifiant
           </p>
 
-         {message && <Alert variant="danger">
+         {message && <Alert style={{fontSize : "13px"}} variant="danger">
             {message}
           </Alert>}
 

@@ -1,3 +1,4 @@
+import { logActivity } from '../services/activity'
 import Button from 'react-bootstrap/Button'
 import Form from 'react-bootstrap/Form'
 import { Row, Col } from 'react-bootstrap'
@@ -66,6 +67,7 @@ function Formulaire({
       nouvelleValeur
     ])
 
+    void logActivity('alarme_ajoutee', `Brouillon — ${stock_sites} — détecteur ${stock_detecteur} — date de l’alarme : ${rapportLe}`)
     setTitreExport(stock_sites + " " + rapportLe)
 
     Swal.fire({
@@ -86,6 +88,7 @@ function Formulaire({
     })
 
     setAllstock(newStock)
+    void logActivity('alarme_modifiee', `Brouillon — ${stock_sites} — détecteur ${stock_detecteur} — date de l’alarme : ${rapportLe}`)
 
      Swal.fire({
       title: "Modification Reussi!",
