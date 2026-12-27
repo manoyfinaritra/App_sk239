@@ -12,7 +12,7 @@ const Api = axios.create({
     // Local (htdocs) : http://localhost/App_sk239/
     // Prod : https://ctmmds.infinityfree.me/
     baseURL: isLocal
-        ? "http://localhost/App_sk239/backend/"
+        ? "http://localhost:8080/App_sk239/backend/"
         : "/backend/", // InfinityFree
 })
 

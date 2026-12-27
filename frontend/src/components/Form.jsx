@@ -3,8 +3,6 @@ import Button from 'react-bootstrap/Button'
 import Form from 'react-bootstrap/Form'
 import { Row, Col } from 'react-bootstrap'
 import Swal from 'sweetalert2'
-
-
 function Formulaire({
   nom_detecteur,
   sites,
