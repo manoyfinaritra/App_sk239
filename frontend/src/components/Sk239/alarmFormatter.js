@@ -1,7 +1,18 @@
 // ============================================================
 // alarmFormatter.js
 // Construit AlarmInfo et HandleRemark.
-// ⭐ Sans le suffixe "(SMS)" pour correspondre au rapport physique.
+//
+// ⭐ RECTIFICATION : on ajoute " (SMS)" à la fin de TOUS les
+//    AlarmInfo (chiffres ET lettres).
+//
+// Exemples :
+//   "01" → "DETECTEUR D'OUVERTURE (SMS)"
+//   "1"  → "DETECTEUR D'OUVERTURE (SMS)"
+//   "2"  → "DETECTEUR DE MOUVEMENT (SMS)"
+//   "7"  → "BOUTON DE PANIQUE (SMS)"
+//   "8"  → "BRISE GLACE (SMS)"
+//   "c3" → "Mme LINA DISARM ZONE COFFRE (SMS)"
+//   "b4" → "Mme ANNIE ARM ZONE PR (SMS)"
 // ============================================================
 
 const ZONES = {
@@ -47,14 +58,14 @@ export function isDigitDetector(detector) {
 
 export function buildAlarmInfo(detector, site) {
   const det = normalizeDetector(detector)
-  if (!det) return ''
+  if (!det) return '(SMS)'
 
-  // Cas 1 : chiffre seul (1..8) → label (sans "(SMS)")
+  // ⭐ Cas 1 : chiffre seul (1..8) → label + " (SMS)"
   if (/^[1-8]$/.test(det)) {
-    return DIGIT_LABELS[det]
+    return `${DIGIT_LABELS[det]} (SMS)`
   }
 
-  // Cas 2 : lettre + chiffre (C1..C8, B1..B8)
+  // ⭐ Cas 2 : lettre + chiffre (C1..C8, B1..B8)
   if (det.length >= 2) {
     const firstChar  = det[0]
     const secondChar = det[1]
@@ -62,7 +73,7 @@ export function buildAlarmInfo(detector, site) {
     let action = ''
     if (firstChar === 'C') action = 'DISARM ZONE'
     else if (firstChar === 'B') action = 'ARM ZONE'
-    else return ''
+    else return '(SMS)'
 
     const zone = ZONES[secondChar] || ''
     const key  = RESPONSABLE_KEY[secondChar]
@@ -72,11 +83,13 @@ export function buildAlarmInfo(detector, site) {
     if (responsable) parts.push(responsable)
     parts.push(action)
     if (zone) parts.push(zone)
+    // ⭐ Ajout du suffixe " (SMS)"
+    parts.push('(SMS)')
 
     return parts.join(' ').replace(/\s+/g, ' ').trim()
   }
 
-  return ''
+  return '(SMS)'
 }
 
 export function buildHandleRemark(detector) {
