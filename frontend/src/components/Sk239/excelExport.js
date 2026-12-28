@@ -1,11 +1,9 @@
 // ============================================================
 // excelExport.js
-// Utilise ExcelJS pour écrire réellement la zone d'impression
-// (printArea), l'orientation paysage, fitToWidth = 1, etc.
+// Génère les fichiers Excel (rapport physique + export ZIP)
 //
-// Deux exports :
-//   1. buildSk239ExcelBlob(...)  → Rapport physique (1 fichier, 1 feuille "sk239")
-//   2. buildSiteExcelBlob(...)   → 1 fichier par site (pour le ZIP)
+// ⭐ TRI : timestamp croissant puis detector alphabétique
+//    (pour que l'Excel soit identique à l'interface web)
 // ============================================================
 
 import ExcelJS from 'exceljs'
@@ -52,12 +50,29 @@ export function resolveExportDate(filters, alarms) {
   return new Date().toISOString().slice(0, 10)
 }
 
-function sortByAlarmTime(alarms) {
+// ============================================================
+// ⭐⭐⭐ TRI : timestamp + detector ⭐⭐⭐
+//    Priorité 1 : timestamp croissant (plus ancien → plus récent)
+//    Priorité 2 : detector alphabétique (01 < 02, B1 < B2, C1 < C3…)
+// ============================================================
+function sortByAlarmTimeAndDetector(alarms) {
   return [...alarms].sort((a, b) => {
-    const ta = a.alarmTime || ''
-    const tb = b.alarmTime || ''
-    return ta.localeCompare(tb)
+    const ta = a.timestamp || 0
+    const tb = b.timestamp || 0
+
+    // Priorité 1 : par timestamp
+    if (ta !== tb) return ta - tb
+
+    // Priorité 2 : par detector (alphabétique)
+    const da = (a.detector || '').toUpperCase()
+    const db = (b.detector || '').toUpperCase()
+    return da.localeCompare(db)
   })
+}
+
+// Tri des sites par ordre alphabétique
+function sortSiteNames(order) {
+  return [...order].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }))
 }
 
 export function buildReportFileName(isoDate) {
@@ -110,20 +125,15 @@ function styleSignature(cell) {
   cell.alignment = { horizontal: 'center', vertical: 'middle' }
 }
 
-// --- Application de la mise en page (print area, paysage) --
-
 function applyPageSetup(worksheet, lastRow) {
-  // ⭐ ZONE D'IMPRESSION : A1:F<dernière ligne>
   worksheet.pageSetup.printArea = `A1:F${lastRow}`
 
-  // ⭐ MISE EN PAGE
-  worksheet.pageSetup.paperSize    = 9         // A4
+  worksheet.pageSetup.paperSize    = 9
   worksheet.pageSetup.orientation  = 'landscape'
   worksheet.pageSetup.fitToPage    = true
-  worksheet.pageSetup.fitToWidth   = 1         // 1 page de large
-  worksheet.pageSetup.fitToHeight  = 0         // hauteur auto (plusieurs pages possibles)
+  worksheet.pageSetup.fitToWidth   = 1
+  worksheet.pageSetup.fitToHeight  = 0
 
-  // ⭐ MARGES réduites
   worksheet.pageSetup.margins = {
     left:   0.3,
     right:  0.3,
@@ -133,7 +143,6 @@ function applyPageSetup(worksheet, lastRow) {
     footer: 0.2,
   }
 
-  // ⭐ Centrage horizontal
   worksheet.pageSetup.horizontalCentered = true
   worksheet.pageSetup.verticalCentered   = false
 }
@@ -145,27 +154,34 @@ function applyPageSetup(worksheet, lastRow) {
 export async function buildSk239ExcelBlob(alarms, sites, isoDate) {
   const { groups, order } = groupAlarmsBySiteWithStats(alarms, sites)
 
-  // --- Création du classeur -------------------------------
+  const sortedSites = sortSiteNames(order)
+
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('sk239')
 
-  // --- Largeurs colonnes ----------------------------------
   ws.columns = [
-    { width: 8  },   // A - Acct
-    { width: 16 },   // B - CallNO
-    { width: 10 },   // C - Detector
-    { width: 36 },   // D - AlarmInfo
-    { width: 18 },   // E - AlarmTime
-    { width: 18 },   // F - HandleRemark
+    { width: 8  },
+    { width: 16 },
+    { width: 10 },
+    { width: 36 },
+    { width: 18 },
+    { width: 18 },
   ]
 
   let currentRow = 1
 
-  // --- Pour chaque site (dans l'ordre) --------------------
-  order.forEach((siteName, idx) => {
-    const siteAlarms = sortByAlarmTime(groups[siteName])
+  sortedSites.forEach((siteName, idx) => {
+    // ⭐ Tri timestamp + detector
+    const siteAlarms = sortByAlarmTimeAndDetector(groups[siteName])
 
-    // 1. Titre fusionné
+    // 🔍 Log de vérification (visibles dans la console)
+    console.log(`[Excel] Site "${siteName}" — ${siteAlarms.length} alarme(s)`)
+    console.log(
+      '[Excel] 5 premières :',
+      siteAlarms.slice(0, 5).map((a) => `${a.alarmTime} | ${a.detector}`)
+    )
+
+    // 1. Titre
     const titleRow = ws.getRow(currentRow)
     titleRow.height = 26
     titleRow.getCell(1).value = `RAPPORT CTM — ${siteName} — ${isoDate}`
@@ -205,17 +221,17 @@ export async function buildSk239ExcelBlob(alarms, sites, isoDate) {
       currentRow++
     })
 
-    // 4. Ligne vide de séparation (sauf après le dernier)
-    if (idx < order.length - 1) {
+    // 4. Ligne vide
+    if (idx < sortedSites.length - 1) {
       currentRow++
     }
   })
 
-  // 5. Deux lignes vides avant la signature
+  // 5. Deux lignes vides
   currentRow++
   currentRow++
 
-  // 6. Ligne de signature
+  // 6. Ligne signature
   const sigRow = ws.getRow(currentRow)
   sigRow.height = 18
   const sigValues = ['CTM', '', 'Admin Tech', '', 'Adj Resp Tech', 'Direction']
@@ -227,10 +243,8 @@ export async function buildSk239ExcelBlob(alarms, sites, isoDate) {
 
   const lastRow = currentRow
 
-  // --- ⭐ Zone d'impression + mise en page ----------------
   applyPageSetup(ws, lastRow)
 
-  // --- Génération du Blob ---------------------------------
   const buffer = await wb.xlsx.writeBuffer()
   return new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -238,11 +252,19 @@ export async function buildSk239ExcelBlob(alarms, sites, isoDate) {
 }
 
 // ============================================================
-// 2. EXPORT PAR SITE (utilisé dans le ZIP)
+// 2. EXPORT PAR SITE (pour le ZIP)
 // ============================================================
 
 export async function buildSiteExcelBlob(alarms, siteName, isoDate) {
-  const sortedAlarms = sortByAlarmTime(alarms)
+  // ⭐ Tri timestamp + detector
+  const sortedAlarms = sortByAlarmTimeAndDetector(alarms)
+
+  // 🔍 Log de vérification
+  console.log(`[Excel ZIP] Site "${siteName}" — ${sortedAlarms.length} alarme(s)`)
+  console.log(
+    '[Excel ZIP] 5 premières :',
+    sortedAlarms.slice(0, 5).map((a) => `${a.alarmTime} | ${a.detector}`)
+  )
 
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('sk239')
@@ -256,7 +278,7 @@ export async function buildSiteExcelBlob(alarms, siteName, isoDate) {
     { width: 18 },
   ]
 
-  // 1. Titre fusionné
+  // 1. Titre
   const titleRow = ws.getRow(1)
   titleRow.height = 26
   titleRow.getCell(1).value = `RAPPORT CTM — ${siteName} — ${isoDate}`
@@ -296,7 +318,6 @@ export async function buildSiteExcelBlob(alarms, siteName, isoDate) {
 
   const lastRow = currentRow - 1
 
-  // --- ⭐ Zone d'impression + mise en page ----------------
   applyPageSetup(ws, lastRow)
 
   const buffer = await wb.xlsx.writeBuffer()

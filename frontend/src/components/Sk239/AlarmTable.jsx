@@ -1,9 +1,19 @@
 // ============================================================
 // AlarmTable.jsx
-// Tableau d'aperçu paginé + tri par date/heure + 2 boutons d'export.
+// Tableau d'aperçu paginé + tri par date/heure ET par detector.
 //
-// ⭐ NOUVEAU : tri par AlarmTime (date + heure) avec bouton pour
-//    basculer entre "du plus récent au plus ancien" et l'inverse.
+// ⭐ TRI IDENTIQUE À L'EXCEL :
+//    - Priorité 1 : timestamp (date + heure)
+//    - Priorité 2 : detector (ordre alphabétique) quand l'heure est égale
+//
+// Exemple :
+//   07:27 | 01
+//   07:27 | 02
+//   07:28 | C1
+//   07:28 | C3
+//   07:46 | B2
+//   07:46 | B3
+//   07:48 | B1
 // ============================================================
 
 import { useMemo, useState, useEffect } from 'react'
@@ -25,19 +35,28 @@ export default function AlarmTable({
   )
   const nbSites = order.length
 
-  // ⭐ État pour la pagination
+  // ⭐ Pagination
   const [page, setPage] = useState(1)
 
-  // ⭐ État pour le tri : 'desc' (récent → ancien) ou 'asc' (ancien → récent)
-  const [sortOrder, setSortOrder] = useState('desc')
+  // ⭐ Tri : 'desc' = plus récent → plus ancien, 'asc' = plus ancien → plus récent
+  const [sortOrder, setSortOrder] = useState('asc')
 
-  // ⭐ Liste triée par date/heure (via timestamp)
+  // ⭐ Tri : timestamp + detector
   const sortedAlarms = useMemo(() => {
     const copy = [...alarms]
     copy.sort((a, b) => {
       const ta = a.timestamp || 0
       const tb = b.timestamp || 0
-      return sortOrder === 'desc' ? tb - ta : ta - tb
+
+      // Priorité 1 : par timestamp
+      if (ta !== tb) {
+        return sortOrder === 'desc' ? tb - ta : ta - tb
+      }
+
+      // Priorité 2 : par detector (alphabétique)
+      const da = (a.detector || '').toUpperCase()
+      const db = (b.detector || '').toUpperCase()
+      return sortOrder === 'desc' ? db.localeCompare(da) : da.localeCompare(db)
     })
     return copy
   }, [alarms, sortOrder])
@@ -137,7 +156,6 @@ export default function AlarmTable({
           Affichage <strong>{startIndex + 1}</strong> à <strong>{endIndex}</strong> sur <strong>{sortedAlarms.length}</strong>
         </span>
 
-        {/* ⭐ Bouton bascule de tri */}
         <button
           className="sk-btn sk-btn-ghost sk-sort-btn"
           onClick={toggleSort}
