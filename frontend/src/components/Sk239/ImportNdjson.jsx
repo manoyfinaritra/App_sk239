@@ -1,6 +1,6 @@
 // ============================================================
 // ImportNdjson.jsx
-// Zone de dépôt + affichage du chargement pendant l'import.
+// ⭐ Lecture rapide + feedback lecture pour gros fichiers
 // ============================================================
 
 import { useRef, useState } from 'react'
@@ -8,9 +8,10 @@ import { useRef, useState } from 'react'
 export default function ImportNdjson({ onImport, stats, progress, isImporting, onCancel }) {
   const inputRef = useRef(null)
   const [dragging, setDragging] = useState(false)
+  const [reading, setReading] = useState(false)   // ⭐ lecture fichier
 
   function handleFile(file) {
-    if (!file || isImporting) return
+    if (!file || isImporting || reading) return
 
     const MAX_SIZE = 50 * 1024 * 1024
     if (file.size > MAX_SIZE) {
@@ -18,9 +19,28 @@ export default function ImportNdjson({ onImport, stats, progress, isImporting, o
       return
     }
 
+    setReading(true)
+
     const reader = new FileReader()
-    reader.onload  = (e) => onImport(e.target.result, file.name)
-    reader.onerror = () => onImport(null, file.name, 'Erreur de lecture du fichier')
+
+    // ⭐ Progression de la lecture (0 → 100 %)
+    reader.onprogress = (e) => {
+      if (e.lengthComputable) {
+        const pct = Math.round((e.loaded / e.total) * 100)
+        onImport(null, file.name, undefined, { readingPct: pct })
+      }
+    }
+
+    reader.onload = (e) => {
+      setReading(false)
+      onImport(e.target.result, file.name)
+    }
+
+    reader.onerror = () => {
+      setReading(false)
+      onImport(null, file.name, 'Erreur de lecture du fichier')
+    }
+
     reader.readAsText(file, 'utf-8')
   }
 
@@ -36,33 +56,39 @@ export default function ImportNdjson({ onImport, stats, progress, isImporting, o
         <i className="bi bi-box-arrow-in-down" /> Importer un fichier NDJSON
       </h3>
 
-      {isImporting ? (
+      {(isImporting || reading) ? (
         <div className="sk-loading">
           <div className="sk-loading-spinner">
             <i className="bi bi-arrow-repeat sk-spin" />
           </div>
 
           <p className="sk-loading-message">
-            {progress?.message || 'Chargement…'}
+            {reading
+              ? `Lecture du fichier… ${progress?.readingPct ?? 0} %`
+              : (progress?.message || 'Chargement…')}
           </p>
 
-          <div className="sk-progress-bar">
-            <div
-              className="sk-progress-fill"
-              style={{ width: `${progress?.percent || 0}%` }}
-            />
-          </div>
+          {!reading && (
+            <>
+              <div className="sk-progress-bar">
+                <div
+                  className="sk-progress-fill"
+                  style={{ width: `${progress?.percent || 0}%` }}
+                />
+              </div>
 
-          <div className="sk-loading-details">
-            <span>{progress?.percent || 0} %</span>
-            {progress?.total > 0 && (
-              <span>{progress.current} / {progress.total} ligne(s)</span>
-            )}
-          </div>
+              <div className="sk-loading-details">
+                <span>{progress?.percent || 0} %</span>
+                {progress?.total > 0 && (
+                  <span>{progress.current} / {progress.total} ligne(s)</span>
+                )}
+              </div>
 
-          <button className="sk-btn sk-btn-ghost sk-btn-cancel" onClick={onCancel}>
-            <i className="bi bi-x-circle" /> Annuler l'import
-          </button>
+              <button className="sk-btn sk-btn-ghost sk-btn-cancel" onClick={onCancel}>
+                <i className="bi bi-x-circle" /> Annuler l'import
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <>

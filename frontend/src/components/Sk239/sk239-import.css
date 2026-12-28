@@ -303,3 +303,43 @@
 .sk-btn-primary:hover:not(:disabled) {
   background: #0284c7;
 }
+/* ============================================================
+   ⭐ PAGINATION
+   ============================================================ */
+
+.sk-pagination-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+  background: #0f172a;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+.sk-pagination-info strong {
+  color: #e2e8f0;
+}
+
+.sk-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  flex-wrap: wrap;
+}
+
+.sk-pagination-current {
+  font-size: 0.9rem;
+  color: #cbd5e1;
+  padding: 0 0.75rem;
+  font-weight: 500;
+}
+
+.sk-pagination .sk-btn-ghost:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

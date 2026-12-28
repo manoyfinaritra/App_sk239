@@ -1,9 +1,6 @@
 // ============================================================
 // Sk239Import.jsx
-// Import NDJSON → Filtre → DEUX exports distincts :
-//   1. Rapport physique (.xlsx, feuille "sk239")
-//   2. Export ZIP (.zip, 1 Excel par site)
-// ⭐ buildSk239ExcelBlob est maintenant ASYNC (exceljs).
+// ⭐ Gère la progression de lecture fichier + parsing
 // ============================================================
 
 import { useMemo, useRef, useState } from 'react'
@@ -44,7 +41,14 @@ export default function Sk239Import({ sites = [] }) {
   const [progress, setProgress]       = useState(null)
   const cancelRef = useRef(false)
 
-  async function handleImport(content, filename, error) {
+  // ⭐ content arg peut être null pour signaler "lecture en cours"
+  async function handleImport(content, filename, error, readingInfo) {
+    // ⭐ Signal "lecture en cours" → mise à jour uniquement du pct de lecture
+    if (content === null && !error && readingInfo) {
+      setProgress({ percent: 0, message: 'Lecture du fichier…', current: 0, total: 0, readingPct: readingInfo.readingPct })
+      return
+    }
+
     if (error || !content) {
       Swal.fire({ icon: 'error', title: 'Import impossible', text: error || 'Fichier vide' })
       return
@@ -110,9 +114,6 @@ export default function Sk239Import({ sites = [] }) {
     [filters, filtered]
   )
 
-  // ==========================================================
-  // EXPORT 1 : Rapport physique (.xlsx, feuille "sk239")
-  // ==========================================================
   async function handleExportPhysical() {
     if (!filtered.length) {
       Swal.fire({ icon: 'info', title: 'Rien à exporter', text: 'Aucune alarme ne correspond au filtre.' })
@@ -132,7 +133,6 @@ export default function Sk239Import({ sites = [] }) {
         return
       }
 
-      // ⭐ Async maintenant
       const blob     = await buildSk239ExcelBlob(filtered, sites, exportIsoDate)
       const filename = buildReportFileName(exportIsoDate)
 
@@ -163,9 +163,6 @@ export default function Sk239Import({ sites = [] }) {
     }
   }
 
-  // ==========================================================
-  // EXPORT 2 : ZIP (1 fichier Excel par site)
-  // ==========================================================
   async function handleExportZip() {
     if (!filtered.length) {
       Swal.fire({ icon: 'info', title: 'Rien à exporter', text: 'Aucune alarme ne correspond au filtre.' })

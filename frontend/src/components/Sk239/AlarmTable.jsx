@@ -1,12 +1,16 @@
 // ============================================================
 // AlarmTable.jsx
-// Tableau d'aperçu + DEUX boutons d'export :
-//   - 📄 Exporter rapport physique (.xlsx)
-//   - 🗜️ Exporter ZIP (.zip, 1 Excel par site)
+// Tableau d'aperçu paginé (50 lignes par page) + 2 boutons d'export.
+//
+// ⭐ PAGINATION : on n'affiche que 50 lignes à la fois.
+//    → Le DOM ne contient jamais plus de 50 <tr>.
+//    → L'interface reste fluide même avec 50 000 alarmes.
 // ============================================================
 
-import { useMemo } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { groupAlarmsBySite } from './siteMapper'
+
+const PAGE_SIZE = 50
 
 export default function AlarmTable({
   alarms,
@@ -22,6 +26,15 @@ export default function AlarmTable({
   )
   const nbSites = order.length
 
+  // ⭐ État pour la pagination
+  const [page, setPage] = useState(1)
+
+  // ⭐ Reset la page quand les alarmes changent (nouveau filtre / import)
+  useEffect(() => {
+    setPage(1)
+  }, [alarms.length])
+
+  // Si aucune alarme
   if (!alarms.length) {
     return (
       <div className="sk-card">
@@ -36,7 +49,18 @@ export default function AlarmTable({
     )
   }
 
+  // ⭐ Calcul de la pagination
+  const totalPages = Math.max(1, Math.ceil(alarms.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const startIndex = (currentPage - 1) * PAGE_SIZE
+  const endIndex = Math.min(startIndex + PAGE_SIZE, alarms.length)
+  const visibleAlarms = alarms.slice(startIndex, endIndex)
+
   const disabled = exportingXlsx || exportingZip || nbSites === 0
+
+  function goToPage(p) {
+    setPage(Math.max(1, Math.min(p, totalPages)))
+  }
 
   return (
     <div className="sk-card">
@@ -45,7 +69,6 @@ export default function AlarmTable({
           <i className="bi bi-table" /> Aperçu des alarmes ({alarms.length})
         </h3>
 
-        {/* ⭐ DEUX boutons d'export côte à côte */}
         <div className="sk-export-buttons">
           <button
             className="sk-btn sk-btn-primary"
@@ -92,6 +115,16 @@ export default function AlarmTable({
         </div>
       )}
 
+      {/* ⭐ Info pagination */}
+      <div className="sk-pagination-info">
+        <span>
+          Affichage <strong>{startIndex + 1}</strong> à <strong>{endIndex}</strong> sur <strong>{alarms.length}</strong>
+        </span>
+        <span>
+          Page <strong>{currentPage}</strong> / <strong>{totalPages}</strong>
+        </span>
+      </div>
+
       <div className="sk-table-wrap">
         <table className="sk-table">
           <thead>
@@ -105,7 +138,7 @@ export default function AlarmTable({
             </tr>
           </thead>
           <tbody>
-            {alarms.map((a) => {
+            {visibleAlarms.map((a) => {
               const isDisarm = /disarm/i.test(a.alarmInfoRaw || '')
               return (
                 <tr key={a.dbId}>
@@ -125,6 +158,51 @@ export default function AlarmTable({
           </tbody>
         </table>
       </div>
+
+      {/* ⭐ Boutons de pagination */}
+      {totalPages > 1 && (
+        <div className="sk-pagination">
+          <button
+            className="sk-btn sk-btn-ghost"
+            onClick={() => goToPage(1)}
+            disabled={currentPage === 1}
+            title="Première page"
+          >
+            <i className="bi bi-chevron-double-left" />
+          </button>
+
+          <button
+            className="sk-btn sk-btn-ghost"
+            onClick={() => goToPage(currentPage - 1)}
+            disabled={currentPage === 1}
+            title="Page précédente"
+          >
+            <i className="bi bi-chevron-left" /> Précédent
+          </button>
+
+          <span className="sk-pagination-current">
+            Page {currentPage} / {totalPages}
+          </span>
+
+          <button
+            className="sk-btn sk-btn-ghost"
+            onClick={() => goToPage(currentPage + 1)}
+            disabled={currentPage === totalPages}
+            title="Page suivante"
+          >
+            Suivant <i className="bi bi-chevron-right" />
+          </button>
+
+          <button
+            className="sk-btn sk-btn-ghost"
+            onClick={() => goToPage(totalPages)}
+            disabled={currentPage === totalPages}
+            title="Dernière page"
+          >
+            <i className="bi bi-chevron-double-right" />
+          </button>
+        </div>
+      )}
     </div>
   )
 }

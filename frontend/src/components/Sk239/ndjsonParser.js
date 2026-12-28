@@ -1,8 +1,12 @@
 // ============================================================
 // ndjsonParser.js
-// Parse un fichier NDJSON de SMS Android.
+// Fonctions utilitaires + wrapper pour le Web Worker.
+//
+// ⭐ parseNdjsonWithProgress(...) utilise désormais un Web Worker
+//    pour ne PAS bloquer l'interface.
 // ============================================================
 
+// --- Filtre synchronic (utile côté main aussi) -------------
 function isSynchronicSms(sms) {
   if (!sms) return false
   const fields = [
@@ -12,13 +16,17 @@ function isSynchronicSms(sms) {
     sms.creator,
     sms.thread_id,
   ]
-  return fields.some((v) =>
-    typeof v === 'string' && /synchronic/i.test(v)
-  )
+  for (const v of fields) {
+    if (typeof v === 'string' && v.toLowerCase().includes('synchronic')) {
+      return true
+    }
+  }
+  return false
 }
 
 export function parseAlarmBody(body) {
   if (typeof body !== 'string') return null
+  if (body.indexOf('Acct:') === -1) return null
 
   const acctMatch  = body.match(/Acct:\s*([^\r\n]+)/i)
   const zoneMatch  = body.match(/Zone:\s*([^\r\n]+)/i)
@@ -29,11 +37,9 @@ export function parseAlarmBody(body) {
   const zoneRaw   = zoneMatch[1].trim()
   const zoneParts = zoneRaw.split(/\s+/)
 
-  // Detector : on garde la casse d'origine mais majuscule pour C/B,
-  // et tel quel pour les chiffres.
-  const rawDet    = zoneParts[0] || ''
-  const detector  = /^[0-9]+$/.test(rawDet) ? rawDet : rawDet.toUpperCase()
-  const zoneCode  = zoneParts[1] || ''
+  const rawDet   = zoneParts[0] || ''
+  const detector = /^[0-9]+$/.test(rawDet) ? rawDet : rawDet.toUpperCase()
+  const zoneCode = zoneParts[1] || ''
 
   return {
     acct:     acctMatch[1].trim(),
@@ -54,7 +60,6 @@ function formatAlarmTimeFromDate(dateObj) {
 
 export function parseSmsLine(sms) {
   if (!sms || typeof sms !== 'object') return null
-
   if (isSynchronicSms(sms)) return null
 
   const parsed = parseAlarmBody(sms.body)
@@ -77,64 +82,97 @@ export function parseSmsLine(sms) {
   }
 }
 
-export async function parseNdjsonWithProgress(content, onProgress, shouldCancel) {
-  onProgress?.({ percent: 0, message: 'Lecture du fichier…', current: 0, total: 0 })
+// ============================================================
+// ⭐ PARSE VIA WEB WORKER (ne bloque plus l'UI)
+// ============================================================
+//
+// @param {string}   content       - Le fichier entier
+// @param {function} onProgress    - { percent, message, current, total }
+// @param {function} shouldCancel  - Retourne true pour annuler
+//
+export function parseNdjsonWithProgress(content, onProgress, shouldCancel) {
+  return new Promise((resolve, reject) => {
+    // Création du Worker via Vite (URL module)
+    const worker = new Worker(new URL('./ndjsonWorker.js', import.meta.url), {
+      type: 'module',
+    })
 
-  const lines = content
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0)
+    let cancelled = false
 
-  const totalLines = lines.length
-  onProgress?.({ percent: 30, message: `${totalLines} ligne(s) à analyser…`, current: 0, total: totalLines })
+    // --- Messages du Worker ---------------------------------
+    worker.onmessage = (event) => {
+      const msg = event.data
 
-  const alarms  = []
-  const ignored = []
-  const errors  = []
-
-  const BATCH_SIZE = 100
-
-  for (let i = 0; i < totalLines; i++) {
-    if (shouldCancel?.()) {
-      throw new Error('Import annulé par l’utilisateur')
-    }
-
-    const line = lines[i]
-
-    try {
-      const sms   = JSON.parse(line)
-      const alarm = parseSmsLine(sms)
-
-      if (alarm) {
-        alarms.push(alarm)
-      } else {
-        ignored.push({ line: i + 1, address: sms.address || '?' })
+      if (msg.type === 'progress') {
+        onProgress?.({
+          percent: msg.percent,
+          message: msg.message,
+          current: msg.current,
+          total:   msg.total,
+        })
+        return
       }
-    } catch {
-      errors.push({ line: i + 1, reason: 'JSON invalide' })
+
+      if (msg.type === 'done') {
+        // ⭐ On re-hydrate les dates côté main (Date object)
+        const alarms = msg.alarms.map((a) => ({
+          ...a,
+          dateObj: a.dateObj ? new Date(a.dateObj) : null,
+        }))
+
+        worker.terminate()
+        resolve({
+          alarms,
+          ignored:    msg.ignored,
+          errors:     msg.errors,
+          totalLines: msg.totalLines,
+        })
+        return
+      }
+
+      if (msg.type === 'cancelled') {
+        worker.terminate()
+        reject(new Error('Import annulé par l’utilisateur'))
+        return
+      }
+
+      if (msg.type === 'error') {
+        worker.terminate()
+        reject(new Error(msg.message))
+        return
+      }
     }
 
-    if (i % BATCH_SIZE === 0 || i === totalLines - 1) {
-      const percent = 30 + Math.round(((i + 1) / totalLines) * 60)
-      onProgress?.({
-        percent,
-        message: `Analyse des lignes… (${i + 1} / ${totalLines})`,
-        current: i + 1,
-        total: totalLines,
-      })
-      await new Promise((resolve) => setTimeout(resolve, 0))
+    worker.onerror = (err) => {
+      worker.terminate()
+      reject(new Error(err.message || 'Erreur dans le Worker'))
     }
-  }
 
-  onProgress?.({ percent: 95, message: 'Tri des alarmes…', current: totalLines, total: totalLines })
-  await new Promise((resolve) => setTimeout(resolve, 0))
+    // --- Surveillance d'annulation --------------------------
+    // On poll (toutes les 200 ms) le flag shouldCancel et on envoie "cancel"
+    const cancelTimer = setInterval(() => {
+      if (shouldCancel?.() && !cancelled) {
+        cancelled = true
+        worker.postMessage({ type: 'cancel' })
+        clearInterval(cancelTimer)
+      }
+    }, 200)
 
-  alarms.sort((a, b) => b.timestamp - a.timestamp)
+    // Nettoyage si done/error
+    const cleanup = () => clearInterval(cancelTimer)
+    const originalResolve = resolve
+    const originalReject  = reject
+    resolve = (v) => { cleanup(); originalResolve(v) }
+    reject  = (e) => { cleanup(); originalReject(e) }
 
-  onProgress?.({ percent: 100, message: 'Terminé ✅', current: totalLines, total: totalLines })
-
-  return { alarms, ignored, errors, totalLines }
+    // --- On lance le parsing --------------------------------
+    worker.postMessage({ type: 'parse', content })
+  })
 }
+
+// ============================================================
+// Filtrage / options (inchangés)
+// ============================================================
 
 export function filterAlarms(alarms, filters) {
   const { dateFrom, dateTo, eventType, site } = filters

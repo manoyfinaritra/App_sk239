@@ -193,8 +193,8 @@ function App() {
 
     // Nettoyage (bonne pratique)
     return () => {
-      sitesRequest?.catch(() => {})
-      reportsRequest?.catch(() => {})
+      sitesRequest?.catch(() => { })
+      reportsRequest?.catch(() => { })
     }
   }, [])
 
@@ -265,6 +265,8 @@ function App() {
             await Api.post('data.php', { action: 'deconnexion' })
           } catch (error) {
             if (error.response?.status !== 401) {
+              setEmail("")
+              setMotdepasse("")
               Swal.fire({
                 icon: 'error',
                 title: 'Déconnexion non enregistrée',
@@ -278,6 +280,8 @@ function App() {
         localStorage.removeItem("user")
         setUsers(null)
         setMessage("")
+        setEmail("")
+        setMotdepasse("")
       }
     })
   }
