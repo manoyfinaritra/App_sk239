@@ -6,7 +6,7 @@ import { decodeTXT, parseTXT, filterEvents, sites } from '../../services/synchro
 import { period } from '../../services/synchronic/dates'
 import { headers, individualWorkbook, groupedWorkbook, zipReports, reportName } from '../../services/synchronic/excel'
 
-export default function Synchronic() {
+export default function Synchronic({ onEventsChange }) {
   const [events, setEvents] = useState([])
   const [file, setFile] = useState(null)
   const [encoding, setEncoding] = useState('auto')
@@ -22,6 +22,7 @@ export default function Synchronic() {
   const known = events.filter(event => sites.some(s => s.code === event.site.trim()))
   async function importFile(nextFile, nextEncoding) {
     const id = ++request.current
+    onEventsChange?.([])
     setFile(nextFile); setEncoding(nextEncoding); setEvents([]); setError(''); setDecoded(''); setPage(1)
     if (!nextFile) return
     if (!/\.txt$/i.test(nextFile.name)) { setError('Veuillez choisir un fichier .txt.'); return }
@@ -30,6 +31,7 @@ export default function Synchronic() {
       const result = decodeTXT(await nextFile.arrayBuffer(), nextEncoding)
       const parsed = parseTXT(result.text)
       if (id !== request.current) return
+      onEventsChange?.(parsed)
       setEvents(parsed); setDecoded(result.encoding)
       void logActivity('import_synchronic', `TXT lu : ${nextFile.name} — ${parsed.length} événement(s) — encodage ${result.encoding} — période des événements : ${period(parsed)}.`)
       if (!parsed.length) setError('Le fichier ne contient aucun événement.')

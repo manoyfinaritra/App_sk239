@@ -212,6 +212,7 @@ function Liste({
     <Row className="mt-1">
       <Col>
         <section id='liste-rapports' className="section-card">
+          
 
         <div className='d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-3'>
           <div><h2 className='section-title mb-1'><i className="bi bi-bank me-2 text-info"></i>{titre_export.replace(/T\d{2}([:_])\d{2}.*$/, "")}</h2><p className='section-subtitle mb-0'>{allStock.length} alarme{allStock.length !== 1 ? 's' : ''} enregistrée{allStock.length !== 1 ? 's' : ''}</p></div>

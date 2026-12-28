@@ -1,3 +1,4 @@
+import { isStandaloneGab, sk239Signal } from '../services/sk239Codes'
 import { logActivity } from '../services/activity'
 import Button from 'react-bootstrap/Button'
 import Form from 'react-bootstrap/Form'
@@ -54,6 +55,11 @@ function Formulaire({
       return
     }
 
+    if (isStandaloneGab(stock_sites) && /^[cb]/i.test(String(stock_detecteur)) && !sk239Signal(stock_detecteur, stock_sites)) {
+      alert('Pour un GAB autonome, seuls C1 et B1 sont disponibles pour l’ouverture/fermeture')
+      return
+    }
+
     const nouvelleValeur = {
       ...result,
       detct: stock_detecteur,
@@ -80,6 +86,10 @@ function Formulaire({
 
   const handleModif = (e) => {
     e.preventDefault()
+    if (isStandaloneGab(stock_sites) && /^[cb]/i.test(String(stock_detecteur)) && !sk239Signal(stock_detecteur, stock_sites)) {
+      alert('Pour un GAB autonome, seuls C1 et B1 sont disponibles pour l’ouverture/fermeture')
+      return
+    }
     const newStock = allStock.map((d , i) => {
       if(i === idModif){
           return {...d, nom : stock_sites, date : rapportLe, detct : stock_detecteur}
@@ -120,7 +130,7 @@ function Formulaire({
               size='sm'
               disabled={isFinish}
                 value={stock_sites}
-                onChange={e => setStocksite(e.target.value)}
+                onChange={e => { setStocksite(e.target.value); setStockdetecteur('') }}
               >
                 <option value="">Sélectionnez un site</option>
 
@@ -152,6 +162,7 @@ function Formulaire({
                 {code_detecteur
 
                   .filter(e => e != 9)
+                  .filter(code => !isStandaloneGab(stock_sites) || !/^[cb]/i.test(String(code)) || !!sk239Signal(code, stock_sites))
                   .sort()
                   .map((i, it) => (
                     <option
@@ -159,7 +170,7 @@ function Formulaire({
                       value={i}
                       key={it}
                     >
-                      {(i == 1) ? i + " : DO" : (i == 2 || i == 3 || i == 4 || i == 5 || i == 6) ? i + " : DM" : (i == 7) ? i + " : BP " : (i == 8) ? i + " : BG " : i}
+                      {(i == 1) ? i + " : DO" : (i == 2 || i == 3 || i == 4 || i == 5 || i == 6) ? i + " : DM" : (i == 7) ? i + " : BP " : (i == 8) ? i + " : BG " : sk239Signal(i, stock_sites) ? `${String(i).toUpperCase()} : ${sk239Signal(i, stock_sites).kind === 'opening' ? 'Ouverture' : 'Fermeture'} · ${sk239Signal(i, stock_sites).zone}${sk239Signal(i, stock_sites).role ? ' · ' + sk239Signal(i, stock_sites).role : ''}` : i}
                     </option>
                   ))}
               </Form.Select>

@@ -55,41 +55,41 @@ function Menu({ onNewReport, reports, onDeleteReportEvents, onRefreshReports, pa
   const handleExportByDate = async () => {
     setExporting(true)
     try {
-    const workbook = new ExcelJS.Workbook()
-    const worksheet = workbook.addWorksheet('Rapports')
-    worksheet.columns = [
-      { header: 'Acct', key: 'acct', width: 12 },
-      { header: 'CallNO', key: 'callNo', width: 20 },
-      { header: 'Detector', key: 'detector', width: 15 },
-      { header: 'AlarmInfo', key: 'alarmInfo', width: 40 },
-      { header: 'AlarmTime', key: 'alarmTime', width: 25 },
-      { header: 'HandleRemark', key: 'handleRemark', width: 30 }
-    ]
-    worksheet.spliceRows(1, 1)
+      const workbook = new ExcelJS.Workbook()
+      const worksheet = workbook.addWorksheet('Rapports')
+      worksheet.columns = [
+        { header: 'Acct', key: 'acct', width: 12 },
+        { header: 'CallNO', key: 'callNo', width: 20 },
+        { header: 'Detector', key: 'detector', width: 15 },
+        { header: 'AlarmInfo', key: 'alarmInfo', width: 40 },
+        { header: 'AlarmTime', key: 'alarmTime', width: 25 },
+        { header: 'HandleRemark', key: 'handleRemark', width: 30 }
+      ]
+      worksheet.spliceRows(1, 1)
 
-    const widths = [10, 20, 13, 43, 24, 32]
-    const styleEventRow = row => styleReportRow(row, widths)
-    const addHeader = () => styleReportRow(worksheet.addRow(['Acct', 'CallNO', 'Detector', 'AlarmInfo', 'AlarmTime', 'HandleRemark']), widths, { header: true })
+      const widths = [10, 20, 13, 43, 24, 32]
+      const styleEventRow = row => styleReportRow(row, widths)
+      const addHeader = () => styleReportRow(worksheet.addRow(['Acct', 'CallNO', 'Detector', 'AlarmInfo', 'AlarmTime', 'HandleRemark']), widths, { header: true })
 
-    Object.entries(eventsBySite).forEach(([site, events], index) => {
-      if (index) worksheet.lastRow.addPageBreak()
-      const siteRow = worksheet.addRow([`RAPPORT CTM — ${site} — ${selectedDate}`])
-      worksheet.mergeCells(`A${siteRow.number}:F${siteRow.number}`)
-      styleReportRow(siteRow, widths, { title: true })
-      addHeader()
-      events.forEach(event => styleEventRow(worksheet.addRow(event)))
-    })
+      Object.entries(eventsBySite).forEach(([site, events], index) => {
+        if (index) worksheet.lastRow.addPageBreak()
+        const siteRow = worksheet.addRow([`RAPPORT CTM — ${site} — ${selectedDate}`])
+        worksheet.mergeCells(`A${siteRow.number}:F${siteRow.number}`)
+        styleReportRow(siteRow, widths, { title: true })
+        addHeader()
+        events.forEach(event => styleEventRow(worksheet.addRow(event)))
+      })
 
-    // Zone réservée aux signatures, imprimée sous le tableau.
-    worksheet.addRow([]).height = 22
-    worksheet.addRow([]).height = 22
-    const signatureRow = worksheet.addRow(['CTM', '', 'Admin Tech', '', 'Adj Resp Tech', 'Direction'])
-    styleValidation(signatureRow, 6)
-    configureClientSheet(worksheet, widths, { titleRows: Object.keys(eventsBySite).length === 1 ? '1:2' : null })
-    const buffer = await workbook.xlsx.writeBuffer()
-    const safeSite = selectedSite.replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim()
-    saveAs(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Rapports_${selectedDate}${safeSite ? `_${safeSite}` : ''}.xlsx`)
-    void logActivity('export_sites', `Excel préparé — date du rapport : ${selectedDate} — ${selectedSite || 'Tous les sites'} — ${reportEvents.length} événement(s).`)
+      // Zone réservée aux signatures, imprimée sous le tableau.
+      worksheet.addRow([]).height = 22
+      worksheet.addRow([]).height = 22
+      const signatureRow = worksheet.addRow(['CTM', '', 'Admin Tech', '', 'Adj Resp Tech', 'Direction'])
+      styleValidation(signatureRow, 6)
+      configureClientSheet(worksheet, widths, { titleRows: Object.keys(eventsBySite).length === 1 ? '1:2' : null })
+      const buffer = await workbook.xlsx.writeBuffer()
+      const safeSite = selectedSite.replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim()
+      saveAs(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Rapports_${selectedDate}${safeSite ? `_${safeSite}` : ''}.xlsx`)
+      void logActivity('export_sites', `Excel préparé — date du rapport : ${selectedDate} — ${selectedSite || 'Tous les sites'} — ${reportEvents.length} événement(s).`)
     } finally {
       setExporting(false)
     }
@@ -113,12 +113,23 @@ function Menu({ onNewReport, reports, onDeleteReportEvents, onRefreshReports, pa
   }
   return (
     <>
+
       <nav className={`sk-tabs ${canManageSites ? '' : 'sk-tabs-operator'}`} aria-label='Navigation SK239'>
         <button className={page === 'report' ? 'active' : ''} onClick={onNewReport}><i className='bi bi-file-earmark-plus' /> Nouveau rapport</button>
         <button className={page === 'list' ? 'active' : ''} onClick={() => openReports(false)}><i className='bi bi-list-ul' /> Liste des rapports</button>
         <button onClick={() => openReports(true)}><i className='bi bi-bar-chart' /> Rapports par site <small>({reports.length})</small></button>
         {canManageSites && <button className={page === 'administration' ? 'active' : ''} onClick={onShowAdministration}><i className='bi bi-gear' /> Administration des sites</button>}
       </nav>
+
+      {page === "report" && <div className='bg-primary' style={{display : "flex",alignItems : "center", justifyContent : "flex-end",gap : "7px"}}>
+        
+       
+          <input className='form-check' type="checkbox" name="" id="savedansbase" />
+         <label className='form-check-label' htmlFor="savedansbase">
+          Enregistrer dans la base de donnée ?
+        </label>
+       
+      </div>}
 
       <Modal show={showReports} onHide={() => setShowReports(false)} className='report-modal' size='xl' fullscreen='md-down' centered scrollable>
         <Modal.Header closeButton><div><Modal.Title>{groupBySite ? 'Rapports par site' : 'Liste des rapports'}</Modal.Title><p className='mb-0 modal-subtitle'>Tous les événements exportés, regroupés par banque.</p></div></Modal.Header>

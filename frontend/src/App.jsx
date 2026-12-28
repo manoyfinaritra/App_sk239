@@ -7,9 +7,11 @@ import Menu from './components/Menu'
 import Administration from './components/Administration'
 import './App.css'
 import './dashboard.css'
+import { sk239Signal } from './services/sk239Codes'
 import { isAdministrator } from './services/permissions'
 import Settings from './components/Settings'
 import MainLayout from './components/Layout/MainLayout'
+import ScheduleControl from './components/Schedule/ScheduleControl'
 import Synchronic from './components/Synchronic/Synchronic'
 import Login from '../Login'
 import Api from './components/Api'
@@ -39,6 +41,7 @@ function App() {
   const [loginLoading, setLoginLoading] = useState(false)
   const [savingReport, setSavingReport] = useState(false)
   const [deletingReports, setDeletingReports] = useState(false)
+  const [synchronicEvents, setSynchronicEvents] = useState([])
   const [sites, setSites] = useState([])
   const [module, setModule] = useState('sk239')
   const [page, setPage] = useState('report')
@@ -169,17 +172,6 @@ function App() {
     return allStock.map((e) => {
 
       let responsable = ""
-      let alarm = ""
-
-      // Déterminer le type d'alarme
-      if (e.detct[0] === "c") {
-        alarm = "DISARM ZONE"
-      }
-
-      if (e.detct[0] === "b") {
-        alarm = "ARM ZONE"
-      }
-
       //zone chiffres
       if (e.detct[0] == 1) {
         responsable = "DETECTEUR D'OUVERTURE"
@@ -196,41 +188,12 @@ function App() {
         responsable = "BRISE GLACE"
       } //zone chiffres
 
-      // Déterminer le responsable selon le chiffre
-      if (e.detct[1] === "1") {
-        responsable = e.da + " " + alarm + " PR"
-      }
-
-      if (e.detct[1] === "2") {
-        responsable = e.da + " " + alarm + " GAB"
-      }
-
-      if (e.detct[1] === "3") {
-        responsable = e.da + " " + alarm + " SF"
-      }
-
-      if (e.detct[1] === "4") {
-        responsable = e.sa + " " + alarm + " PR"
-      }
-
-      if (e.detct[1] === "5") {
-        responsable = e.sa + " " + alarm + " GAB"
-      }
-
-      if (e.detct[1] === "6") {
-        responsable = e.sa + " " + alarm + " SF"
-      }
-
-      if (e.detct[1] === "7") {
-        responsable = e.ccl + " " + alarm + " PR"
-      }
-
-      if (e.detct[1] === "8") {
-        responsable = e.ccl + " " + alarm + " GAB"
-      }
-
-      if (e.detct[1] === "9") {
-        responsable = e.ccl + " " + alarm + " SF"
+      const signal = sk239Signal(e.detct, e.nom)
+      if (signal) {
+        const name = signal.role ? e[signal.role.toLowerCase()] || signal.role : ''
+        const action = signal.kind === 'opening' ? 'DISARM ZONE' : 'ARM ZONE'
+        const zone = signal.zone === 'Porte principale' ? 'PR' : signal.zone === 'Coffre' ? 'COFFRE' : 'GAB'
+        responsable = [name, action, zone].filter(Boolean).join(' ')
       }
 
       return responsable.trim()
@@ -313,6 +276,7 @@ function App() {
         }
         localStorage.removeItem("user");
         setUsers(null);
+        setSynchronicEvents([]);
         setMessage("")
       }
     })
@@ -424,7 +388,8 @@ function App() {
         </Container>
       </section>
       </div>
-      <div hidden={module !== 'synchronic'}><Synchronic /></div>
+      <div hidden={module !== 'synchronic'}><Synchronic onEventsChange={setSynchronicEvents} /></div>
+      {module === 'schedules' && <ScheduleControl reports={savedReports} sites={sites} synchronicEvents={synchronicEvents} onRefresh={async () => { const response = await Api.get('data.php', { params: { action: 'getReports' } }); if (!response.data.success) throw new Error(response.data.message || 'Impossible d’actualiser les rapports.'); setSavedReports(response.data.reports || []) }} onOpenSynchronic={() => setModule('synchronic')} />}
       {module === 'hikvision' && <section className='section-card coming-soon'><i className='bi bi-camera-video' /><h2 className='h4'>Module Hikvision — Disponible prochainement</h2></section>}
     </MainLayout>
   )
