@@ -115,8 +115,8 @@ function Menu({ onNewReport, reports, onDeleteReportEvents, onRefreshReports, pa
     <>
       <nav className={`sk-tabs ${canManageSites ? '' : 'sk-tabs-operator'}`} aria-label='Navigation SK239'>
         <button className={page === 'report' ? 'active' : ''} onClick={onNewReport}><i className='bi bi-file-earmark-plus' /> Nouveau rapport</button>
-        <button className={page === 'list' ? 'active' : ''} onClick={() => openReports(false)}><i className='bi bi-list-ul' /> Liste des rapports</button>
-        <button onClick={() => openReports(true)}><i className='bi bi-bar-chart' /> Rapports par site <small>({reports.length})</small></button>
+        <button disabled style={{cursor : "not-allowed"}} className={page === 'list' ? 'active' : ''} onClick={() => openReports(false)}><i className='bi bi-list-ul' /> Liste des rapports</button>
+        <button disabled style={{cursor : "not-allowed"}} onClick={() => openReports(true)}><i className='bi bi-bar-chart' /> Rapports par site <small>({reports.length})</small></button>
         {canManageSites && <button className={page === 'administration' ? 'active' : ''} onClick={onShowAdministration}><i className='bi bi-gear' /> Administration des sites</button>}
       </nav>
 
