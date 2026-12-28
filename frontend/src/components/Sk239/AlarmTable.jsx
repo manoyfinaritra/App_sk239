@@ -1,10 +1,9 @@
 // ============================================================
 // AlarmTable.jsx
-// Tableau d'aperçu paginé (50 lignes par page) + 2 boutons d'export.
+// Tableau d'aperçu paginé + tri par date/heure + 2 boutons d'export.
 //
-// ⭐ PAGINATION : on n'affiche que 50 lignes à la fois.
-//    → Le DOM ne contient jamais plus de 50 <tr>.
-//    → L'interface reste fluide même avec 50 000 alarmes.
+// ⭐ NOUVEAU : tri par AlarmTime (date + heure) avec bouton pour
+//    basculer entre "du plus récent au plus ancien" et l'inverse.
 // ============================================================
 
 import { useMemo, useState, useEffect } from 'react'
@@ -29,12 +28,25 @@ export default function AlarmTable({
   // ⭐ État pour la pagination
   const [page, setPage] = useState(1)
 
-  // ⭐ Reset la page quand les alarmes changent (nouveau filtre / import)
+  // ⭐ État pour le tri : 'desc' (récent → ancien) ou 'asc' (ancien → récent)
+  const [sortOrder, setSortOrder] = useState('desc')
+
+  // ⭐ Liste triée par date/heure (via timestamp)
+  const sortedAlarms = useMemo(() => {
+    const copy = [...alarms]
+    copy.sort((a, b) => {
+      const ta = a.timestamp || 0
+      const tb = b.timestamp || 0
+      return sortOrder === 'desc' ? tb - ta : ta - tb
+    })
+    return copy
+  }, [alarms, sortOrder])
+
+  // Reset la page quand les alarmes changent ou le tri change
   useEffect(() => {
     setPage(1)
-  }, [alarms.length])
+  }, [alarms.length, sortOrder])
 
-  // Si aucune alarme
   if (!alarms.length) {
     return (
       <div className="sk-card">
@@ -49,12 +61,12 @@ export default function AlarmTable({
     )
   }
 
-  // ⭐ Calcul de la pagination
-  const totalPages = Math.max(1, Math.ceil(alarms.length / PAGE_SIZE))
+  // Pagination
+  const totalPages = Math.max(1, Math.ceil(sortedAlarms.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
   const startIndex = (currentPage - 1) * PAGE_SIZE
-  const endIndex = Math.min(startIndex + PAGE_SIZE, alarms.length)
-  const visibleAlarms = alarms.slice(startIndex, endIndex)
+  const endIndex = Math.min(startIndex + PAGE_SIZE, sortedAlarms.length)
+  const visibleAlarms = sortedAlarms.slice(startIndex, endIndex)
 
   const disabled = exportingXlsx || exportingZip || nbSites === 0
 
@@ -62,11 +74,15 @@ export default function AlarmTable({
     setPage(Math.max(1, Math.min(p, totalPages)))
   }
 
+  function toggleSort() {
+    setSortOrder((s) => (s === 'desc' ? 'asc' : 'desc'))
+  }
+
   return (
     <div className="sk-card">
       <div className="sk-card-header">
         <h3 className="sk-card-title">
-          <i className="bi bi-table" /> Aperçu des alarmes ({alarms.length})
+          <i className="bi bi-table" /> Aperçu des alarmes ({sortedAlarms.length})
         </h3>
 
         <div className="sk-export-buttons">
@@ -115,11 +131,25 @@ export default function AlarmTable({
         </div>
       )}
 
-      {/* ⭐ Info pagination */}
+      {/* ⭐ Barre tri + pagination */}
       <div className="sk-pagination-info">
         <span>
-          Affichage <strong>{startIndex + 1}</strong> à <strong>{endIndex}</strong> sur <strong>{alarms.length}</strong>
+          Affichage <strong>{startIndex + 1}</strong> à <strong>{endIndex}</strong> sur <strong>{sortedAlarms.length}</strong>
         </span>
+
+        {/* ⭐ Bouton bascule de tri */}
+        <button
+          className="sk-btn sk-btn-ghost sk-sort-btn"
+          onClick={toggleSort}
+          title="Inverser l'ordre du tri"
+        >
+          {sortOrder === 'desc' ? (
+            <><i className="bi bi-sort-down" /> Plus récent → plus ancien</>
+          ) : (
+            <><i className="bi bi-sort-up" /> Plus ancien → plus récent</>
+          )}
+        </button>
+
         <span>
           Page <strong>{currentPage}</strong> / <strong>{totalPages}</strong>
         </span>
@@ -159,7 +189,6 @@ export default function AlarmTable({
         </table>
       </div>
 
-      {/* ⭐ Boutons de pagination */}
       {totalPages > 1 && (
         <div className="sk-pagination">
           <button
